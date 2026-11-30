@@ -106,6 +106,7 @@ async function sweepOneDomain(
         expiresAt: effective,
         thresholdDays: applicable,
         source,
+        handledBy: domain.handledBy,
         affectedUrls,
       });
       if (sent) {

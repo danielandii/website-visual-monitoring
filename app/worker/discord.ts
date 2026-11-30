@@ -14,6 +14,7 @@ export type ExpiryAlertInput = {
   expiresAt: Date;
   thresholdDays: number;
   source: "RDAP" | "MANUAL" | "UNKNOWN";
+  handledBy?: string | null;
   affectedUrls: Array<{ name: string; url: string }>;
 };
 
@@ -60,11 +61,13 @@ export class DiscordAlertDispatcher {
     const urls = input.affectedUrls.length
       ? input.affectedUrls.map((u) => `• ${u.name} — ${u.url}`).join("\n")
       : "• (no monitored URLs currently reference this domain)";
+    const handledBy = input.handledBy?.trim();
     const content = [
       header,
       ``,
       `Expires: ${expiresIso}`,
       `Source: ${input.source}`,
+      ...(handledBy ? [`Handled By: ${handledBy}`] : []),
       `Affected Monitored URLs:`,
       urls,
     ].join("\n");
