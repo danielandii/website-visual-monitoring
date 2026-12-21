@@ -3,6 +3,7 @@ import { Form, useActionData, useLoaderData, useNavigate, useNavigation } from "
 import type { Route } from "./+types/domains";
 import { requireAdmin } from "~/lib/auth.server";
 import {
+  applyEffectiveExpiration,
   deleteDomainCascade,
   findDomainById,
   listMonitoredDomainsWithUrls,
@@ -37,6 +38,12 @@ export async function action({ request }: Route.ActionArgs) {
       const parsed = raw ? new Date(`${raw}T00:00:00Z`) : null;
       if (raw && (!parsed || Number.isNaN(parsed.getTime()))) throw new Error("Invalid date.");
       await setManualExpiration(id, parsed);
+      const domain = await findDomainById(id);
+      if (domain) {
+        const effective = parsed ?? domain.rdapExpiresAt ?? null;
+        const source: "MANUAL" | "RDAP" | "UNKNOWN" = parsed ? "MANUAL" : (domain.rdapExpiresAt ? "RDAP" : "UNKNOWN");
+        await applyEffectiveExpiration({ id, expiresAt: effective, expiresAtSource: source, sentThresholds: domain.sentThresholds });
+      }
       return { ok: true, message: "Manual expiration updated." };
     }
     if (intent === "accept-rdap") {
@@ -44,6 +51,9 @@ export async function action({ request }: Route.ActionArgs) {
       const domain = await findDomainById(id);
       if (!domain) throw new Error("Domain not found.");
       await setManualExpiration(id, null);
+      const effective = domain.rdapExpiresAt ?? null;
+      const source: "RDAP" | "UNKNOWN" = effective ? "RDAP" : "UNKNOWN";
+      await applyEffectiveExpiration({ id, expiresAt: effective, expiresAtSource: source, sentThresholds: domain.sentThresholds });
       return { ok: true, message: `Manual value cleared; RDAP value will be used.` };
     }
     if (intent === "set-handled-by") {
